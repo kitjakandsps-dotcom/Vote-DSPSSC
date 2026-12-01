@@ -261,6 +261,7 @@
   .stu .meta{font-size:15px;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap;align-items:center}
   .stu .meta b{color:var(--ink)}
   .stu .hc{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:999px;background:var(--hc);color:var(--hon,#fff);font-weight:700;font-size:14px}
+  .stu .hc.none{background:#fff;color:var(--muted);border:1.5px dashed #b9c2b7;font-weight:600}
   .stu .tch{display:inline-flex;align-items:center;height:30px;padding:0 12px;border-radius:999px;border:1.5px solid var(--ink);color:var(--ink);font-weight:700;font-size:14px;letter-spacing:.02em}
   .stu .sid{font-size:14px;color:var(--muted);text-align:right}
   .stu .sid b{display:block;font-size:20px;color:var(--ink)}
@@ -523,14 +524,14 @@ function loadRoster(cb) {
   });
 }
 /** วันล่วงหน้า: จุดล่วงหน้ารับทุกระดับชั้น · จุดอื่นไม่เปิด */
-function scopeText(scope, station) { return scope === 'ALL' ? 'วันเลือกตั้งล่วงหน้า · รับทุกระดับชั้นและครู' : scope === 'NONE' ? 'วันเลือกตั้งล่วงหน้า · จุดนี้ไม่เปิด' : station.levels + (station.teachers ? (station.levels ? ', ' : '') + 'ครู' : ''); }
+function scopeText(scope, station) { return scope === 'ALL' ? 'วันเลือกตั้งล่วงหน้า · รับทุกระดับชั้น ครูและบุคลากร' : scope === 'NONE' ? 'วันเลือกตั้งล่วงหน้า · จุดนี้ไม่เปิด' : station.levels + (station.teachers ? (station.levels ? ', ' : '') + 'ครูและบุคลากร' : ''); }
 function isTeacherRow(r) { return r && r[1] === 'ครู'; }
 /** ช่องค้นหา: จุดที่มีครู พิมพ์รหัสครูที่มีตัวอักษรได้ */
 function setSearchHint(scope, station) {
   var t = scope === 'ALL' || (station && station.teachers);
   $('q').setAttribute('inputmode', t ? 'text' : 'numeric');
-  $('q').setAttribute('placeholder', t ? 'เลขประจำตัวนักเรียน / รหัสครู' : 'เลขประจำตัวนักเรียน');
-  $('qTitle').textContent = t ? 'ตรวจตัวตนนักเรียนและครู' : 'ตรวจตัวตนนักเรียน';
+  $('q').setAttribute('placeholder', t ? 'เลขประจำตัวนักเรียน / รหัสครูและบุคลากร' : 'เลขประจำตัวนักเรียน');
+  $('qTitle').textContent = t ? 'ตรวจตัวตนนักเรียน ครูและบุคลากร' : 'ตรวจตัวตนนักเรียน';
 }
 function setRows(rows) {
   D.rows = rows; D.idx = {};
@@ -593,7 +594,7 @@ $('sForm').onsubmit = function (e) {
   var hits = D.rows.filter(function (r) { var t = (r[3] + ' ' + r[4]).toLowerCase(); return words.every(function (w) { return t.indexOf(w) > -1; }); }).slice(0, 8);
   $('stu').innerHTML = '';
   $('found').innerHTML = hits.length ? hits.map(function (r) {
-    return '<button type="button" data-sid="' + esc(r[0]) + '"><span>' + esc(r[2] + r[3] + ' ' + r[4]) + ' <small>' + (isTeacherRow(r) ? 'ครู' : esc(r[1])) + '</small></span><small class="num">' + esc(r[0]) + '</small></button>';
+    return '<button type="button" data-sid="' + esc(r[0]) + '"><span>' + esc(r[2] + r[3] + ' ' + r[4]) + ' <small>' + (isTeacherRow(r) ? 'ครูและบุคลากร' : esc(r[1])) + '</small></span><small class="num">' + esc(r[0]) + '</small></button>';
   }).join('') : '<div class="empty">ไม่พบชื่อนี้ในรายชื่อของจุดนี้</div>';
 };
 $('found').onclick = function (e) { var b = e.target.closest('button[data-sid]'); if (!b) return; $('q').value = b.getAttribute('data-sid'); $('found').innerHTML = ''; showStudent($('q').value); focusQ(); };
@@ -613,12 +614,12 @@ function showStudent(sid, keepPick) {
       if (!x.ok) return paint(null, sid, 'no', x.message);
       paint({ name: x.student.name, classroom: x.student.classroom, house: x.student.house, color: x.student.houseColor }, sid, 'no',
         x.state === 'VOTED' ? (x.round === 'ADV' ? 'ใช้สิทธิ์ล่วงหน้าแล้ว' : 'ใช้สิทธิ์แล้ว') :
-        D.status === 'NOTODAY' ? 'วันนี้ใช้สิทธิ์ล่วงหน้าได้ที่' + (D.sched.advStationName || 'จุดล่วงหน้า') : (x.student.classroom === 'ครู' ? 'ครูท่านนี้ใช้สิทธิ์ที่' : 'นักเรียนคนนี้ใช้สิทธิ์ที่') + x.stationName);
+        D.status === 'NOTODAY' ? 'วันนี้ใช้สิทธิ์ล่วงหน้าได้ที่' + (D.sched.advStationName || 'จุดล่วงหน้า') : (x.student.classroom === 'ครู' ? 'ครูและบุคลากรท่านนี้ใช้สิทธิ์ที่' : 'นักเรียนคนนี้ใช้สิทธิ์ที่') + x.stationName);
     }, function () { if (D.cur && D.cur.sid === sid) paint(null, sid, 'no', 'ไม่พบในรายชื่อของจุดนี้ (เน็ตหลุด ตรวจจุดอื่นไม่ได้)'); });
     return;
   }
   var h = D.houses[r[5]] || {};
-  var info = { name: r[2] + r[3] + ' ' + r[4], classroom: r[1], house: h.name || '-', color: h.color || '#c9cfc6' };
+  var info = { name: r[2] + r[3] + ' ' + r[4], classroom: r[1], house: h.name || '', color: h.color || '#c9cfc6' };
   var st = r[6];
   if (st === 'VOTED') return paint(info, sid, 'no', r[7] === 'ADV' && D.phase === 'MAIN' ? 'ใช้สิทธิ์ล่วงหน้าแล้ว' : 'ใช้สิทธิ์แล้ว');
   if (st === 'PAPER') return paint(info, sid, 'no', 'ใช้สิทธิ์ด้วยบัตรกระดาษแล้ว');
@@ -633,8 +634,9 @@ function paint(info, sid, cls, text, pick) {
   else D.cur.info = info;
   $('stu').innerHTML = '<div class="stu">' +
     (info ? '<div class="top" style="--hc:' + esc(info.color) + ';--hon:' + EV.onColor(info.color) + '"><div><div class="nm">' + esc(info.name) + '</div>' +
-      '<div class="meta">' + (info.classroom === 'ครู' ? '<span class="tch">ครู</span>' : '<span>ห้อง <b>' + esc(info.classroom) + '</b></span>') + '<span class="hc">' + esc(info.house) + '</span></div></div>' +
-      '<div class="sid">' + (info.classroom === 'ครู' ? 'รหัสครู' : 'เลขประจำตัว') + '<b class="num">' + esc(sid) + '</b></div></div>' : '') +
+      '<div class="meta">' + (info.classroom === 'ครู' ? '<span class="tch">ครูและบุคลากร</span>' : '<span>ห้อง <b>' + esc(info.classroom) + '</b></span>') +
+      (info.house && info.house !== '-' ? '<span class="hc">' + esc(info.house) + '</span>' : '<span class="hc none">ไม่มีคณะสี · บัตรประธานนักเรียนใบเดียว</span>') + '</div></div>' +
+      '<div class="sid">' + (info.classroom === 'ครู' ? 'รหัส' : 'เลขประจำตัว') + '<b class="num">' + esc(sid) + '</b></div></div>' : '') +
     '<div class="verdict ' + cls + '">' + ICON[cls] + esc(text) + '</div>' +
     (pick ? '<div class="pick" id="pick"></div>' : '') + '</div>';
   if (pick) renderPick();

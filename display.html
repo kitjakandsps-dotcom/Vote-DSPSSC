@@ -100,6 +100,7 @@
   .lv.tch .col{background:transparent;border:2px dashed rgba(255,255,255,.28)}
   .lv.tch .col i{background:rgba(255,255,255,.82)}
   .lv b{font-size:1.15em}
+  .lv.tch b{font-size:.82em;line-height:1.25;text-align:center;max-width:100%;overflow-wrap:anywhere}
   .lv small{color:#a9c0b2;font-size:.85em;line-height:1}
   .lv .p{font-weight:700;font-size:.95em}
 
@@ -703,13 +704,13 @@ function updateTurnout(d) {
     (two && (d.phase === 'MAIN' || d.status === 'CLOSED') ? '<div class="chip"><small>ใช้สิทธิ์วันเลือกตั้งจริง</small><b class="num">' + fmt(br.MAIN || 0) + '</b> คน</div>' : '') +
     '<div class="chip"><small>ยังไม่มาใช้สิทธิ์</small><b class="num">' + fmt(Math.max(0, d.eligible - d.turnout - (d.inProgress || 0))) + '</b> คน</div>' +
     (d.paperVoters ? '<div class="chip"><small>ใช้บัตรกระดาษ</small><b class="num">' + fmt(d.paperVoters) + '</b> คน</div>' : '') +
-    (d.byType && d.byType.teacher.eligible ? '<div class="chip"><small>ครูมาใช้สิทธิ์</small><b class="num">' + fmt(d.byType.teacher.turnout) + '</b> / ' + fmt(d.byType.teacher.eligible) + ' คน</div>' : '');
+    (d.byType && d.byType.teacher.eligible ? '<div class="chip"><small>ครูและบุคลากรทางการศึกษามาใช้สิทธิ์</small><b class="num">' + fmt(d.byType.teacher.turnout) + '</b> / ' + fmt(d.byType.teacher.eligible) + ' คน</div>' : '');
   if ($('tSt')) $('tSt').innerHTML = d.byStation.map(function (x) { return rowb(x.name, x.turnout, x.eligible, x.pct, ''); }).join('');
   if ($('tHo')) $('tHo').innerHTML = d.byHouse.map(function (x) { return rowb(x.name, x.turnout, x.eligible, x.pct, x.color); }).join('');
   if ($('tLv')) {
     $('tLv').style.setProperty('--n', d.byLevel.length || 1);
     $('tLv').innerHTML = d.byLevel.map(function (x) {
-      return '<div class="lv' + (x.teacher ? ' tch' : '') + '"><span class="p num">' + p1(x.pct) + '%</span><div class="col"><i style="height:' + Math.min(100, x.pct) + '%"></i></div><b>' + esc(x.level) + '</b><small class="num">' + fmt(x.turnout) + '/' + fmt(x.eligible) + '</small></div>';
+      return '<div class="lv' + (x.teacher ? ' tch' : '') + '"><span class="p num">' + p1(x.pct) + '%</span><div class="col"><i style="height:' + Math.min(100, x.pct) + '%"></i></div><b>' + esc(x.label || (x.teacher ? 'ครูและบุคลากรทางการศึกษา' : x.level)) + '</b><small class="num">' + fmt(x.turnout) + '/' + fmt(x.eligible) + '</small></div>';
     }).join('');
   }
 }

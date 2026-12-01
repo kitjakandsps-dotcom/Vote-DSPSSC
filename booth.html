@@ -609,13 +609,23 @@ function bindOff() {
   $('offForm').onsubmit = function (e) { e.preventDefault(); checkCode($('offIn').value); };
 }
 function houseIds() { return Object.keys(B.bal.houses).sort(); }
+/** รหัสของผู้ไม่มีคณะสี (ครูและบุคลากรที่ไม่มีคณะสี หรือนักเรียนที่ไม่มีคณะสี) ขึ้นต้นด้วย 0 · ได้เฉพาะบัตรประธานนักเรียน */
+function offCheckNoHouse(code, o) {
+  code = String(code || '').replace(/\D/g, '');
+  if (code.length !== 7 || code.charAt(0) !== '0') return null;
+  for (var c = Math.max(1, o.base - 50); c < o.base + 600; c++) {
+    if (B.used[c]) continue;
+    if (EV.offCode(o.key, o.stid, B.me.bid, c, '', houseIds()) === code) return { c: c, gid: '' };
+  }
+  return null;
+}
 function maxUsed() { var m = 0; for (var k in B.used) if (+k > m) m = +k; return m; }
 function saveUsed() { EV.store.set(KEY_USED, JSON.stringify({ r: B.roundId, u: B.used })); }
 function checkCode(code) {
   var err = $('offErr');
   if (Date.now() < B.offBlock) { err.textContent = 'ใส่รหัสผิดหลายครั้ง รอ ' + Math.ceil((B.offBlock - Date.now()) / 1000) + ' วินาที'; return; }
   var o = B.bal.off;
-  var r = EV.offCheck(code, o.key, o.stid, B.me.bid, o.base, B.used, houseIds());
+  var r = EV.offCheck(code, o.key, o.stid, B.me.bid, o.base, B.used, houseIds()) || offCheckNoHouse(code, o);
   if (!r) {
     B.offTries++;
     if (B.offTries >= 5) { B.offTries = 0; B.offBlock = Date.now() + 60000; err.textContent = 'ใส่รหัสผิด 5 ครั้ง รอ 1 นาที'; }

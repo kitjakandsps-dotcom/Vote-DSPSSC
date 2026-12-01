@@ -286,13 +286,37 @@
   .tcount{font-size:12.5px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--soft);color:var(--muted)}
   .tcount.on{background:var(--g1);color:var(--g)}
   .tpaste{height:130px}
+  /* ตารางตรวจรายชื่อครูและบุคลากร (เลือกคณะสีรายคน) */
+  .tlist{border:1px solid var(--line);border-radius:12px;max-height:440px;overflow:auto;margin:12px 0 0;background:#fff}
+  .trow{display:grid;grid-template-columns:96px minmax(0,1fr) minmax(210px,270px);gap:12px;align-items:center;padding:8px 12px;border-top:1px solid var(--line)}
+  .trow.th{position:sticky;top:0;z-index:1;background:var(--soft);border-top:0;font-size:12.5px;font-weight:700;color:var(--muted);padding:7px 12px}
+  .trow .tc{font-weight:700;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
+  .trow .tn{font-size:14.5px;line-height:1.35;min-width:0}
+  .trow .tn small{display:block;color:var(--red);font-size:12px;font-weight:600}
+  .trow select.f2{height:40px;font-size:14px}
+  .trow.need{background:var(--red1)}
+  .trow.need select.f2{border-color:var(--red);color:var(--red);font-weight:600}
+  .trow.nh select.f2{color:var(--muted)}
+  .trow.skip{background:#fafaf7}.trow.skip .tn{color:var(--muted)}
+  .trow .tx{font-size:13px;color:var(--red);font-weight:600}
+  .tneed{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--red1);color:var(--red);font-size:13.5px;font-weight:600}
+  .tneed .btn{color:var(--ink)}
+  .chips span.nh i{background:transparent;border:1.5px dashed #9aa39b}
+  @media (max-width:640px){
+    .trow{grid-template-columns:72px minmax(0,1fr);gap:4px 10px}
+    .trow select.f2,.trow .tx{grid-column:1/-1}
+    .trow.th span:last-child{display:none}
+  }
   .tres{margin-top:12px;font-size:14px}.tres li{margin:3px 0}
   .tst{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:4px 14px;align-items:end;margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
   .tst .lead{margin:0 0 9px}
   @media (max-width:640px){.tst{grid-template-columns:minmax(0,1fr)}}
-  .hbar.tch{border-top:1px dashed var(--line);margin-top:4px;padding-top:10px}
+  .hbar.tch{border-top:1px dashed var(--line);margin-top:4px;padding-top:10px;grid-template-columns:minmax(0,1fr) auto;row-gap:4px}
+  .hbar.tch>span:first-child{grid-column:1/-1;font-weight:600}
   .rrow.tch{border-top:1.5px dashed var(--line);background:var(--soft);border-radius:10px;margin-top:6px}
-  .rrow.tch .rk{font-size:12px}
+  .rrow.tch .rk{display:none}
+  .rrow.tch{grid-template-columns:minmax(0,1fr) 92px 62px;row-gap:4px}
+  .rrow.tch .rn{grid-column:1/-1}
   .paste{height:200px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;white-space:pre}
   .cols{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}
   .cols span{background:var(--g1);color:var(--g);border-radius:8px;padding:3px 10px;font-size:13px;font-weight:600}
@@ -444,6 +468,7 @@
   @media (max-width:860px){
     .skpi{grid-template-columns:1fr 1fr}
     .rrow{grid-template-columns:28px 64px minmax(0,1fr) 54px;gap:8px}
+    .rrow.tch{grid-template-columns:minmax(0,1fr) 54px}
     .rrow .v{display:none}
     .pub{grid-template-columns:1fr}
     .pub .qr{display:none}
@@ -677,7 +702,7 @@
     <!-- บัญชีรายชื่อ -->
     <section class="pane hide" id="p-ros">
       <h2>บัญชีรายชื่อ</h2>
-      <p class="lead">นำเข้าได้เฉพาะก่อนเปิดลงคะแนน · คณะสีสร้างให้อัตโนมัติจากชื่อสีในรายชื่อนักเรียน · รายชื่อครูนำเข้าแยกในกล่องที่สอง</p>
+      <p class="lead">นำเข้าได้เฉพาะก่อนเปิดลงคะแนน · คณะสีสร้างให้อัตโนมัติจากชื่อสีในรายชื่อนักเรียน · รายชื่อครูและบุคลากรนำเข้าแยกในกล่องที่สอง</p>
       <div class="box">
         <h3>นำเข้ารายชื่อนักเรียน</h3>
         <p class="lead" style="margin:-4px 0 4px">คัดลอกตารางจาก Excel หรือ Google Sheets แล้ววางในช่องด้านล่าง (มีแถวหัวตารางหรือไม่ก็ได้) หรือเลือกไฟล์ .csv · เรียงคอลัมน์ดังนี้</p>
@@ -690,15 +715,15 @@
         <div id="preview"></div>
       </div>
       <div class="box tbox">
-        <div class="thead"><h3>รายชื่อครู</h3><span class="tcount" id="tCount">ยังไม่มี</span></div>
-        <p class="lead" style="margin:-4px 0 4px">ครูได้ <b>บัตรประธานนักเรียน</b> และ <b>บัตรประธานคณะสีของตน</b> คะแนนรวมกับนักเรียน · ลงคะแนนที่ <b id="tStName">-</b> (เปลี่ยนที่เมนู จุดและคูหา) · นำเข้ารายชื่อนักเรียนก่อน เพื่อให้มีคณะสีครบ</p>
-        <div class="cols"><span>รหัสครู</span><span>คำนำหน้า</span><span>ชื่อ</span><span>สกุล</span><span>คณะสี</span></div>
-        <textarea class="paste tpaste" id="tPaste" placeholder="T001&#9;นาย&#9;สมชาย&#9;ใจดี&#9;คณะสีแดง"></textarea>
-        <p class="lead" style="margin:6px 0 0">รหัสครูโรงเรียนกำหนดเอง เช่น T001 · ไม่ซ้ำกับเลขประจำตัวนักเรียน · ไม่มีเว้นวรรค · <b>ห้ามใช้เลขบัตรประชาชน</b></p>
+        <div class="thead"><h3>รายชื่อครูและบุคลากรทางการศึกษา</h3><span class="tcount" id="tCount">ยังไม่มี</span></div>
+        <p class="lead" style="margin:-4px 0 4px">ผู้บริหาร ครู และบุคลากร · <b>มีคณะสี</b> ได้บัตรประธานนักเรียนและบัตรประธานคณะสีของตน · <b>ไม่มีคณะสี</b> ได้บัตรประธานนักเรียนใบเดียว · คะแนนรวมกับนักเรียน · ลงคะแนนที่ <b id="tStName">-</b> (เปลี่ยนที่เมนู จุดและคูหา) · นำเข้ารายชื่อนักเรียนก่อน เพื่อให้มีคณะสีครบ</p>
+        <div class="cols"><span>รหัส</span><span>คำนำหน้า</span><span>ชื่อ</span><span>สกุล</span><span>คณะสี (ไม่มีใส่ -)</span></div>
+        <textarea class="paste tpaste" id="tPaste" placeholder="T001&#9;นาย&#9;สมชาย&#9;ใจดี&#9;คณะสีแดง&#10;E001&#9;นาย&#9;ผู้อำนวยการ&#9;โรงเรียน&#9;-"></textarea>
+        <p class="lead" style="margin:6px 0 0">รหัสโรงเรียนกำหนดเอง เช่น T001, E001 · ไม่ซ้ำกับเลขประจำตัวนักเรียน · ไม่มีเว้นวรรค · <b>ห้ามใช้เลขบัตรประชาชน</b> · คนที่ไม่มีคณะสีใส่ - หรือเลือกในตารางตรวจ</p>
         <div class="row" style="margin-top:10px">
           <button class="btn" id="btnTCheck">ตรวจข้อมูล</button>
           <label class="btn ghost" style="cursor:pointer">เลือกไฟล์ .csv<input type="file" id="tCsv" accept=".csv,.txt,text/csv" hidden></label>
-          <button class="btn ghost" id="btnTClear" style="color:var(--red);margin-left:auto">ลบรายชื่อครูทั้งหมด</button>
+          <button class="btn ghost" id="btnTClear" style="color:var(--red);margin-left:auto">ลบรายชื่อครูและบุคลากรทั้งหมด</button>
         </div>
         <div id="tPreview"></div>
       </div>
@@ -721,7 +746,7 @@
         <h3>จุดเลือกตั้ง</h3>
         <p class="lead" style="margin:-4px 0 4px">ระดับชั้นคั่นด้วยจุลภาค เช่น <b>ม.1, ม.2, ม.3</b> หรือระบุห้อง เช่น <b>ม.4/1</b> · แก้ได้ตอนยังไม่เปิดหรือพักการลงคะแนน</p>
         <div id="stRows"></div>
-        <div class="tst"><label class="f"><span>ครูลงคะแนนที่</span><select class="f2" id="tStSel"></select></label><p class="lead" id="tStHint"></p></div>
+        <div class="tst"><label class="f"><span>ครูและบุคลากรลงคะแนนที่</span><select class="f2" id="tStSel"></select></label><p class="lead" id="tStHint"></p></div>
         <div class="row" style="margin-top:12px">
           <button class="btn ghost" type="button" id="btnAddSt">+ เพิ่มจุด</button>
           <button class="btn pri">บันทึกจุดเลือกตั้ง</button>
@@ -908,7 +933,7 @@
             <label class="chk"><input type="checkbox" data-s="station"> แยกตามจุดเลือกตั้ง</label>
             <label class="chk"><input type="checkbox" data-s="house"> แยกตามคณะสี</label>
             <label class="chk"><input type="checkbox" data-s="level"> แยกตามระดับชั้น</label>
-            <label class="chk"><input type="checkbox" data-s="chips"> ป้ายตัวเลข (อยู่ในคูหา ล่วงหน้า/วันจริง ครู)</label></div>
+            <label class="chk"><input type="checkbox" data-s="chips"> ป้ายตัวเลข (อยู่ในคูหา ล่วงหน้า/วันจริง ครูและบุคลากร)</label></div>
           <div><span class="flab">หน้าผลคะแนน</span>
             <label class="chk"><input type="checkbox" data-s="photo"> รูปผู้สมัคร</label>
             <label class="chk"><input type="checkbox" data-s="pct"> ร้อยละ</label>
@@ -1284,7 +1309,7 @@ function renderControl(d) {
       '<div class="tiles">' + (bs.length ? bs.map(boothTile).join('') : '<div class="lead">ยังไม่มีคูหา</div>') + '</div></div>';
   }).join('') || '<p class="lead">ยังไม่มีจุดเลือกตั้ง</p>';
 
-  $('byLevel').innerHTML = s.byLevel.length ? s.byLevel.map(function (x) { var h = hbar(x.level, x.turnout, x.eligible, x.pct, x.teacher ? 'var(--gold)' : 'var(--g)'); return x.teacher ? h.replace('class="hbar"', 'class="hbar tch"') : h; }).join('') : '<p class="lead">ยังไม่มีรายชื่อ</p>';
+  $('byLevel').innerHTML = s.byLevel.length ? s.byLevel.map(function (x) { var h = hbar(x.label || (x.teacher ? TEACHER_LABEL : x.level), x.turnout, x.eligible, x.pct, x.teacher ? 'var(--gold)' : 'var(--g)'); return x.teacher ? h.replace('class="hbar"', 'class="hbar tch"') : h; }).join('') : '<p class="lead">ยังไม่มีรายชื่อ</p>';
   $('byHouse').innerHTML = s.byHouse.length ? s.byHouse.map(function (x) { return hbar('<span class="sw" style="background:' + esc(x.color) + '"></span>' + esc(x.name), x.turnout, x.eligible, x.pct, esc(x.color), true); }).join('') : '<p class="lead">ยังไม่มีคณะสี</p>';
   renderResults(d);
 }
@@ -1923,14 +1948,16 @@ function parseTeachers(text) {
   }
   return { rows: lines.map(function (r) { return order.map(function (i) { return i > -1 ? (r[i] || '') : ''; }); }) };
 }
-/** ตรวจแถวครูฝั่งหน้าเว็บ (หลังบ้านตรวจซ้ำรวมถึงรหัสซ้ำกับนักเรียน) */
-function teacherIssue(r, houses) {
+/** ตรวจแถวครูและบุคลากรฝั่งหน้าเว็บ (หลังบ้านตรวจซ้ำรวมถึงรหัสซ้ำกับนักเรียน) · คณะสีเลือกในตาราง */
+function teacherIssue(r) {
   var code = r[0];
   if (/^\d{13}$/.test(code.replace(/[\s-]/g, ''))) return 'id';
-  if (!code || !r[2] || !/^[A-Za-z0-9\u0E00-\u0E7F._-]{1,20}$/.test(code)) return 'bad';
-  if (!r[4] || !houses[normHouse(r[4])]) return 'house';
+  if (!code || !r[2] || !/^[A-Za-z0-9฀-๿._-]{1,20}$/.test(code)) return 'bad';
   return '';
 }
+var TEACHER_LABEL = 'ครูและบุคลากรทางการศึกษา';
+var NONE_H = '__NONE__';                                    // ค่าในช่องเลือก = ไม่มีคณะสี
+function isNoneHouse(v) { var k = normHouse(v).toLowerCase(); return ['ไม่มีคณะสี', 'ไม่มี', '-', '–', 'none'].some(function (w) { return normHouse(w).toLowerCase() === k; }); }
 function renderTeacherBox(d) {
   var t = (d.summary.byType || {}).teacher || { eligible: 0 };
   $('tCount').textContent = t.eligible ? fmt(t.eligible) + ' คน' : 'ยังไม่มี';
@@ -1946,48 +1973,86 @@ $('tCsv').onchange = function () {
   fr.readAsText(f, 'utf-8');
 };
 $('btnTCheck').onclick = checkTeachers;
+/** ตรวจข้อมูลที่วาง: แยกแถวที่ใช้ไม่ได้ และเลือกคณะสีให้เองเมื่อชื่อตรง (ใส่ - หรือ ไม่มี = ไม่มีคณะสี) */
 function checkTeachers() {
   var p = parseTeachers($('tPaste').value), box = $('tPreview');
   A.tParsed = p;
-  if (!p.rows.length) { box.innerHTML = '<p class="note" style="margin-top:12px">ยังไม่มีข้อมูล วางตารางรายชื่อครูก่อน</p>'; return; }
+  if (!p.rows.length) { box.innerHTML = '<p class="note" style="margin-top:12px">ยังไม่มีข้อมูล วางตารางรายชื่อครูและบุคลากรก่อน</p>'; return; }
   var houses = {}; (A.data ? A.data.houses : []).forEach(function (h) { houses[normHouse(h.name)] = h; });
-  var seen = {}, n = { ok: 0, dup: 0, bad: 0, house: 0, id: 0 }, byH = {};
-  p.rows.forEach(function (r) {
-    var is = teacherIssue(r, houses);
-    if (is) { n[is]++; return; }
-    var k = r[0].toLowerCase(); if (seen[k]) { n.dup++; return; } seen[k] = 1;
-    n.ok++; var h = houses[normHouse(r[4])]; byH[h.gid] = byH[h.gid] || { h: h, n: 0 }; byH[h.gid].n++;
+  var seen = {};
+  A.tIss = p.rows.map(function (r) { var is = teacherIssue(r); if (is) return is; var k = r[0].toLowerCase(); if (seen[k]) return 'dup'; seen[k] = 1; return ''; });
+  A.tSel = p.rows.map(function (r) { var v = r[4]; if (!v) return ''; if (isNoneHouse(v)) return NONE_H; var h = houses[normHouse(v)]; return h ? h.gid : ''; });
+  var hl = A.data ? A.data.houses : [];
+  var opts = function (v) {
+    return '<option value="">— เลือกคณะสี —</option>' + hl.map(function (h) { return '<option value="' + esc(h.gid) + '"' + (v === h.gid ? ' selected' : '') + '>' + esc(h.name) + '</option>'; }).join('') +
+      '<option value="' + NONE_H + '"' + (v === NONE_H ? ' selected' : '') + '>ไม่มีคณะสี (บัตรประธานนักเรียนใบเดียว)</option>';
+  };
+  box.innerHTML = '<div id="tSum"></div><div class="tlist" id="tList"><div class="trow th"><span>รหัส</span><span>ชื่อ-สกุล</span><span>คณะสี</span></div>' + p.rows.map(function (r, i) {
+    var is = A.tIss[i], v = A.tSel[i], nm = (r[1] + r[2] + ' ' + r[3]).trim();
+    return '<div class="trow' + (is ? ' skip' : !v ? ' need' : v === NONE_H ? ' nh' : '') + '" data-i="' + i + '"><span class="tc num">' + esc(r[0] || '–') + '</span>' +
+      '<span class="tn">' + esc(nm || '–') + (!is && r[4] && !v ? '<small>ในไฟล์: ' + esc(r[4]) + ' · ไม่พบคณะสีนี้</small>' : '') + '</span>' +
+      (is ? '<span class="tx">' + { id: 'เลข 13 หลัก ไม่รับ (ใช้รหัสที่โรงเรียนกำหนด)', bad: 'รหัสหรือชื่อไม่ถูกต้อง (ข้าม)', dup: 'รหัสซ้ำในไฟล์ (ข้าม)' }[is] + '</span>'
+          : '<select class="f2" data-ti="' + i + '" aria-label="คณะสีของ ' + esc(nm || r[0]) + '">' + opts(v) + '</select>') + '</div>';
+  }).join('') + '</div><div id="tAct"></div>';
+  renderTeacherSum();
+}
+function teacherCounts() {
+  var n = { ok: 0, pick: 0, none: 0, dup: 0, bad: 0, id: 0, byH: {} };
+  A.tParsed.rows.forEach(function (r, i) {
+    var is = A.tIss[i]; if (is) { n[is]++; return; }
+    var v = A.tSel[i]; if (!v) { n.pick++; return; }
+    n.ok++; if (v === NONE_H) n.none++; else n.byH[v] = (n.byH[v] || 0) + 1;
   });
-  var st = A.data ? A.data.settings.status : 'SETUP';
+  return n;
+}
+/** สรุปและปุ่มนำเข้า (วาดใหม่เฉพาะส่วนนี้ เลือกคณะสีแล้วตารางไม่เลื่อนหาย) */
+function renderTeacherSum() {
+  var n = teacherCounts(), st = A.data ? A.data.settings.status : 'SETUP', hs = {};
+  (A.data ? A.data.houses : []).forEach(function (h) { hs[h.gid] = h; });
   var cell = function (v, lab) { return '<div class="' + (v ? 'bad' : '') + '"><b class="num">' + v + '</b><small>' + lab + '</small></div>'; };
-  box.innerHTML = '<div class="pv"><div><b class="num">' + fmt(n.ok) + '</b><small>คนที่นำเข้าได้</small></div>' +
-    cell(n.house, 'คณะสีไม่ตรงกับระบบ (ข้าม)') + cell(n.dup, 'รหัสซ้ำในไฟล์ (ข้าม)') + cell(n.bad + n.id, 'รหัส/ชื่อไม่ถูกต้อง (ข้าม)') + '</div>' +
-    (n.id ? '<p class="note" style="margin:0 0 10px">พบเลข 13 หลัก ' + n.id + ' แถว ซึ่งอาจเป็นเลขบัตรประชาชน ระบบจะไม่รับ กรุณาใช้รหัสที่โรงเรียนกำหนดแทน</p>' : '') +
-    '<span class="flab">คณะสี</span><div class="chips" style="margin-bottom:10px">' + Object.keys(byH).map(function (g) { var x = byH[g]; return '<span style="--c:' + esc(x.h.color) + '"><i></i>' + esc(x.h.name) + ' · ' + fmt(x.n) + '</span>'; }).join('') +
-    (A.data && !A.data.houses.length ? '<span>ยังไม่มีคณะสีในระบบ นำเข้ารายชื่อนักเรียนก่อน</span>' : '') + '</div>' +
-    '<div class="tbl"><table><thead><tr><th>รหัสครู</th><th>ชื่อ-สกุล</th><th>คณะสี</th><th></th></tr></thead><tbody>' +
-    p.rows.slice(0, 6).map(function (r) {
-      var is = teacherIssue(r, houses);
-      return '<tr><td class="num">' + esc(r[0]) + '</td><td>' + esc(r[1] + r[2] + ' ' + r[3]) + '</td><td>' + esc(r[4]) + '</td><td>' +
-        (is ? '<b style="color:var(--red)">' + { id: 'เลขบัตรประชาชน?', bad: 'รหัส/ชื่อไม่ถูกต้อง', house: 'ไม่พบคณะสีนี้' }[is] + '</b>' : '') + '</td></tr>';
-    }).join('') + '</tbody></table></div>' + (p.rows.length > 6 ? '<p class="lead" style="margin:6px 0 0">… และอีก ' + fmt(p.rows.length - 6) + ' แถว</p>' : '') +
-    (st !== 'SETUP' ? '<p class="note" style="margin-top:12px">เปิดลงคะแนนแล้ว นำเข้ารายชื่อครูไม่ได้</p>' : !n.ok ? '' :
-    '<div class="row" style="margin-top:14px"><button class="btn pri" id="btnTImpR">แทนที่รายชื่อครูทั้งหมด</button><button class="btn" id="btnTImpA">เพิ่มต่อท้าย</button></div>');
+  $('tSum').innerHTML = '<div class="pv"><div><b class="num">' + fmt(n.ok) + '</b><small>คนที่นำเข้าได้</small></div>' +
+    cell(n.pick, 'ยังไม่ได้เลือกคณะสี') + cell(n.dup, 'รหัสซ้ำในไฟล์ (ข้าม)') + cell(n.bad + n.id, 'รหัส/ชื่อไม่ถูกต้อง (ข้าม)') + '</div>' +
+    (n.id ? '<p class="note" style="margin:0 0 10px">พบเลข 13 หลัก ' + n.id + ' แถว ซึ่งอาจเป็นเลขบัตรประชาชน ระบบจะไม่รับ กรุณาใช้รหัสที่โรงเรียนกำหนด เช่น T001</p>' : '') +
+    '<span class="flab">คณะสี</span><div class="chips">' + Object.keys(n.byH).map(function (g) { var h = hs[g]; return '<span style="--c:' + esc(h.color) + '"><i></i>' + esc(h.name) + ' · ' + fmt(n.byH[g]) + '</span>'; }).join('') +
+    (n.none ? '<span class="nh"><i></i>ไม่มีคณะสี · ' + fmt(n.none) + '</span>' : '') + (!n.ok ? '<span>ยังไม่มี</span>' : '') +
+    (A.data && !A.data.houses.length ? '<span>ยังไม่มีคณะสีในระบบ นำเข้ารายชื่อนักเรียนก่อน</span>' : '') + '</div>';
+  var dis = n.pick || !n.ok ? ' disabled' : '';
+  $('tAct').innerHTML = st !== 'SETUP' ? '<p class="note" style="margin-top:12px">เปิดลงคะแนนแล้ว นำเข้ารายชื่อครูและบุคลากรไม่ได้</p>' : (!n.ok && !n.pick ? '' :
+    (n.pick ? '<div class="tneed"><span>ยังไม่ได้เลือกคณะสี ' + fmt(n.pick) + ' คน · เลือกในตาราง หรือ</span><button type="button" class="btn sm" id="btnTNone">ตั้งคนที่เหลือเป็น “ไม่มีคณะสี”</button></div>' : '') +
+    '<div class="row" style="margin-top:14px"><button class="btn pri" id="btnTImpR"' + dis + '>แทนที่รายชื่อครูและบุคลากรทั้งหมด</button><button class="btn" id="btnTImpA"' + dis + '>เพิ่มต่อท้าย</button></div>');
+  if ($('btnTNone')) $('btnTNone').onclick = function () {
+    A.tSel = A.tSel.map(function (v, i) { return A.tIss[i] || v ? v : NONE_H; });
+    [].forEach.call(document.querySelectorAll('#tList select[data-ti]'), function (e) { var i = +e.getAttribute('data-ti'); e.value = A.tSel[i]; teacherRowState(i); });
+    renderTeacherSum();
+  };
   if ($('btnTImpR')) {
     $('btnTImpR').onclick = function () {
       var had = ((A.data.summary.byType || {}).teacher || {}).eligible || 0;
       if (!had) return doTeacherImport('REPLACE');
-      dialog({ title: 'แทนที่รายชื่อครู?', text: 'รายชื่อครูเดิม ' + fmt(had) + ' คนจะถูกแทนด้วยชุดใหม่ ' + fmt(n.ok) + ' คน · รายชื่อนักเรียนไม่เปลี่ยน', danger: true, yes: 'แทนที่', onYes: function () { doTeacherImport('REPLACE'); } });
+      dialog({ title: 'แทนที่รายชื่อครูและบุคลากร?', text: 'รายชื่อเดิม ' + fmt(had) + ' คนจะถูกแทนด้วยชุดใหม่ ' + fmt(n.ok) + ' คน · รายชื่อนักเรียนไม่เปลี่ยน', danger: true, yes: 'แทนที่', onYes: function () { doTeacherImport('REPLACE'); } });
     };
     $('btnTImpA').onclick = function () { doTeacherImport('APPEND'); };
   }
 }
+function teacherRowState(i) {
+  var row = document.querySelector('#tList .trow[data-i="' + i + '"]'); if (!row) return;
+  var v = A.tSel[i]; row.classList.toggle('need', !v); row.classList.toggle('nh', v === NONE_H);
+  var sm = row.querySelector('.tn small'); if (sm && v) sm.remove();
+}
+$('tPreview').addEventListener('change', function (e) {
+  var sel = e.target.closest('select[data-ti]'); if (!sel) return;
+  var i = +sel.getAttribute('data-ti'); A.tSel[i] = sel.value; teacherRowState(i); renderTeacherSum();
+});
 function doTeacherImport(mode) {
-  api('importTeachers', [A.token, mode === 'CLEAR' ? [] : A.tParsed.rows, mode], function (r) {
+  var hs = {}; (A.data ? A.data.houses : []).forEach(function (h) { hs[h.gid] = h; });
+  var rows = mode === 'CLEAR' ? [] : A.tParsed.rows.map(function (r, i) {   // ช่องคณะสี = คณะสีที่เลือกในตาราง
+    var v = A.tSel[i]; return [r[0], r[1], r[2], r[3], v === NONE_H ? 'ไม่มีคณะสี' : hs[v] ? hs[v].name : r[4]];
+  });
+  api('importTeachers', [A.token, rows, mode], function (r) {
     if (!r.ok) return toast(r.message, true);
-    toast(mode === 'CLEAR' ? 'ลบรายชื่อครูแล้ว' : 'นำเข้าครู ' + fmt(r.added) + ' คนแล้ว · รวม ' + fmt(r.teachers) + ' คน');
+    toast(mode === 'CLEAR' ? 'ลบรายชื่อครูและบุคลากรแล้ว' : 'นำเข้า ' + fmt(r.added) + ' คนแล้ว' + (r.noneHouse ? ' (ไม่มีคณะสี ' + fmt(r.noneHouse) + ')' : '') + ' · รวม ' + fmt(r.teachers) + ' คน');
     var skip = [];
-    if (r.dup.length) skip.push('รหัสซ้ำ (กับนักเรียนหรือครูเดิม): ' + r.dup.map(esc).join(', '));
+    if (r.dup.length) skip.push('รหัสซ้ำ (กับนักเรียนหรือรายชื่อเดิม): ' + r.dup.map(esc).join(', '));
     if (r.noHouse.length) skip.push('คณะสีไม่ตรง แถวที่ ' + r.noHouse.join(', '));
     if (r.idLike.length) skip.push('เลข 13 หลัก (ไม่รับ) แถวที่ ' + r.idLike.join(', '));
     if (r.bad.length) skip.push('รหัส/ชื่อไม่ถูกต้อง แถวที่ ' + r.bad.join(', '));
@@ -1998,7 +2063,7 @@ function doTeacherImport(mode) {
 }
 $('btnTClear').onclick = function () {
   var had = ((A.data.summary.byType || {}).teacher || {}).eligible || 0;
-  dialog({ title: 'ลบรายชื่อครูทั้งหมด?', text: 'ลบครู ' + fmt(had) + ' คนออกจากบัญชีรายชื่อ · รายชื่อนักเรียนไม่เปลี่ยน', danger: true, yes: 'ลบรายชื่อครู', onYes: function () { doTeacherImport('CLEAR'); } });
+  dialog({ title: 'ลบรายชื่อครูและบุคลากรทั้งหมด?', text: 'ลบ ' + fmt(had) + ' คนออกจากบัญชีรายชื่อ · รายชื่อนักเรียนไม่เปลี่ยน', danger: true, yes: 'ลบรายชื่อครู', onYes: function () { doTeacherImport('CLEAR'); } });
 };
 
 $('btnRq').onclick = searchRoster;
@@ -2011,7 +2076,7 @@ function searchRoster() {
     $('rTable').innerHTML = '<thead><tr><th>เลขประจำตัว</th><th>ห้อง</th><th>ชื่อ-สกุล</th><th>คณะสี</th><th>จุด</th><th>สถานะ</th><th></th></tr></thead><tbody>' +
       (r.rows.length ? r.rows.map(function (x) {
         var h = hs[x.house];
-        return '<tr><td class="num">' + esc(x.sid) + '</td><td>' + esc(x.classroom) + '</td><td>' + esc(x.name) + '</td><td>' + (h ? '<span class="chips"><span style="--c:' + esc(h.color) + '"><i></i>' + esc(h.name) + '</span></span>' : '-') + '</td>' +
+        return '<tr><td class="num">' + esc(x.sid) + '</td><td>' + esc(x.classroom) + '</td><td>' + esc(x.name) + '</td><td>' + (h ? '<span class="chips"><span style="--c:' + esc(h.color) + '"><i></i>' + esc(h.name) + '</span></span>' : '<span style="color:var(--muted)">ไม่มีคณะสี</span>') + '</td>' +
           '<td>' + esc(sts[x.station] || 'ไม่มีจุด') + '</td><td class="st-' + x.state + '">' + VOTER_NAME[x.state] + (x.stateAt ? ' ' + esc(x.stateAt) : '') + '</td>' +
           '<td>' + (x.state === 'ISSUED' ? '<button class="btn sm ghost" data-rr="' + esc(x.sid) + '">คืนสิทธิ์</button>' : '') + '</td></tr>';
       }).join('') : '<tr><td colspan="7">ไม่พบรายชื่อ</td></tr>') + '</tbody>';
@@ -2032,7 +2097,7 @@ function renderStations(d) {
   var cnt = {}; d.summary.byStation.forEach(function (x) { cnt[x.stid] = x.eligible; });
   var noSt = d.summary.eligible - d.summary.byStation.reduce(function (a, x) { return a + x.eligible; }, 0);
   var tch = ((d.summary.byType || {}).teacher || {}).eligible || 0;
-  $('stInfo').innerHTML = d.stations.map(function (s) { return esc(s.name) + ' ' + fmt(cnt[s.stid] || 0) + ' คน'; }).join(' · ') + (tch ? ' (รวมครู ' + fmt(tch) + ' คน)' : '') +
+  $('stInfo').innerHTML = d.stations.map(function (s) { return esc(s.name) + ' ' + fmt(cnt[s.stid] || 0) + ' คน'; }).join(' · ') + (tch ? ' (รวมครูและบุคลากร ' + fmt(tch) + ' คน)' : '') +
     (noSt > 0 ? ' · <b style="color:var(--red)">ยังไม่มีจุด ' + fmt(noSt) + ' คน</b>' : '');
 }
 function drawStRows(list) {
@@ -2048,7 +2113,7 @@ function drawTeacherSel(cur) {
   if (!saved.some(function (s) { return s.stid === cur; })) cur = saved[0] ? saved[0].stid : '';
   $('tStSel').innerHTML = saved.map(function (s) { return '<option value="' + esc(s.stid) + '"' + (s.stid === cur ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') || '<option value="">ยังไม่มีจุด</option>';
   var t = A.data ? ((A.data.summary.byType || {}).teacher || {}).eligible || 0 : 0;
-  $('tStHint').textContent = (t ? 'ครู ' + fmt(t) + ' คน' : 'ยังไม่มีรายชื่อครู') + ' · วันเลือกตั้งล่วงหน้าครูใช้จุดล่วงหน้าเหมือนนักเรียน · จุดที่เพิ่งเพิ่มเลือกได้หลังกดบันทึก';
+  $('tStHint').textContent = (t ? 'ครูและบุคลากร ' + fmt(t) + ' คน' : 'ยังไม่มีรายชื่อครูและบุคลากร') + ' · วันเลือกตั้งล่วงหน้าครูและบุคลากรใช้จุดล่วงหน้าเหมือนนักเรียน · จุดที่เพิ่งเพิ่มเลือกได้หลังกดบันทึก';
 }
 function readStRows() {
   return A.stRows.map(function (s, i) {
@@ -2120,10 +2185,10 @@ function renderStats() {
   if (A.stFil && lv.indexOf(A.stFil) === -1 && !(A.stFil === 'ครู' && S.teacher)) A.stFil = '';
   $('stFil').innerHTML = '<button type="button" data-f="" class="' + (!A.stFil ? 'on' : '') + '">ทุกห้อง</button>' +
     lv.map(function (k) { return '<button type="button" data-f="' + esc(k) + '" class="' + (A.stFil === k ? 'on' : '') + '">' + esc(k) + '</button>'; }).join('');
-  if (S.teacher) $('stFil').innerHTML += '<button type="button" data-f="ครู" class="' + (A.stFil === 'ครู' ? 'on' : '') + '">ครู</button>';
+  if (S.teacher) $('stFil').innerHTML += '<button type="button" data-f="ครู" class="' + (A.stFil === 'ครู' ? 'on' : '') + '">' + TEACHER_LABEL + '</button>';
   var tc = S.teacher, showT = tc && (!A.stFil || A.stFil === 'ครู');
   var rows = A.stFil === 'ครู' ? [] : S.rooms.filter(function (o) { return !A.stFil || o.classroom.indexOf(A.stFil + '/') === 0 || o.classroom === A.stFil; });
-  var tRow = showT ? '<div class="rrow tch' + (tc.eligible && tc.voted === tc.eligible ? ' full' : '') + '"><span class="rk">–</span><span class="rn">ครู</span><span class="bar"><i style="width:' + Math.min(100, tc.pct) + '%;background:var(--gold)"></i></span><span class="v num">' + fmt(tc.voted) + ' / ' + fmt(tc.eligible) + (tc.paper ? ' (กระดาษ ' + tc.paper + ')' : '') + '</span><span class="p num">' + tc.pct.toFixed(1) + '%</span></div>' : '';
+  var tRow = showT ? '<div class="rrow tch' + (tc.eligible && tc.voted === tc.eligible ? ' full' : '') + '"><span class="rk">–</span><span class="rn">' + TEACHER_LABEL + '</span><span class="bar"><i style="width:' + Math.min(100, tc.pct) + '%;background:var(--gold)"></i></span><span class="v num">' + fmt(tc.voted) + ' / ' + fmt(tc.eligible) + (tc.paper ? ' (กระดาษ ' + tc.paper + ')' : '') + '</span><span class="p num">' + tc.pct.toFixed(1) + '%</span></div>' : '';
   $('stRooms').innerHTML = (rows.length || tRow) ? rows.map(function (o) {
     return '<div class="rrow' + (o.eligible && o.voted === o.eligible ? ' full' : '') + '"><span class="rk num">' + o.rank + '</span><span class="rn">' + esc(o.classroom) + '</span>' +
       '<span class="bar"><i style="width:' + Math.min(100, o.pct) + '%"></i></span><span class="v num">' + fmt(o.voted) + ' / ' + fmt(o.eligible) + (o.paper ? ' (กระดาษ ' + o.paper + ')' : '') + '</span><span class="p num">' + o.pct.toFixed(1) + '%</span></div>';
@@ -2357,16 +2422,16 @@ function turnoutPage(d) {
   };
   return '<div class="rpage">' + head(d, 'รายงานผู้มาใช้สิทธิ์เลือกตั้ง') +
     '<h4>1. สรุปผู้มาใช้สิทธิ์</h4><table><tbody>' +
-    '<tr><td>จำนวนผู้มีสิทธิ์เลือกตั้ง</td><td class="r">' + fmt(s.eligible) + '</td><td>คน' + (bt && bt.teacher.eligible ? ' (นักเรียน ' + fmt(bt.student.eligible) + ' · ครู ' + fmt(bt.teacher.eligible) + ')' : '') + '</td></tr>' +
+    '<tr><td>จำนวนผู้มีสิทธิ์เลือกตั้ง</td><td class="r">' + fmt(s.eligible) + '</td><td>คน' + (bt && bt.teacher.eligible ? ' (นักเรียน ' + fmt(bt.student.eligible) + ' · ' + TEACHER_LABEL + ' ' + fmt(bt.teacher.eligible) + ')' : '') + '</td></tr>' +
     '<tr><td>จำนวนผู้มาใช้สิทธิ์</td><td class="r">' + fmt(s.turnout) + '</td><td>คน (ร้อยละ ' + s.turnoutPct.toFixed(2) + ')</td></tr>' +
     (bt && bt.teacher.eligible ? '<tr><td>ในจำนวนนี้ นักเรียน</td><td class="r">' + fmt(bt.student.turnout) + '</td><td>คน (ร้อยละ ' + bt.student.pct.toFixed(2) + ' ของนักเรียน)</td></tr>' +
-      '<tr><td>ในจำนวนนี้ ครู</td><td class="r">' + fmt(bt.teacher.turnout) + '</td><td>คน (ร้อยละ ' + bt.teacher.pct.toFixed(2) + ' ของครู)</td></tr>' : '') +
+      '<tr><td>ในจำนวนนี้ ' + TEACHER_LABEL + '</td><td class="r">' + fmt(bt.teacher.turnout) + '</td><td>คน (ร้อยละ ' + bt.teacher.pct.toFixed(2) + ' ของ' + TEACHER_LABEL + ')</td></tr>' : '') +
     (d.settings.advDate ? '<tr><td>ในจำนวนนี้ ใช้สิทธิ์วันเลือกตั้งล่วงหน้า (' + thaiD(d.settings.advDate) + ')</td><td class="r">' + fmt((s.byRound || {}).ADV || 0) + '</td><td>คน</td></tr>' +
       '<tr><td>ในจำนวนนี้ ใช้สิทธิ์วันเลือกตั้งจริง (' + thaiD(d.settings.mainDate) + ')</td><td class="r">' + fmt((s.byRound || {}).MAIN || 0) + '</td><td>คน</td></tr>' : '') +
     (s.paperVoters ? '<tr><td>ในจำนวนนี้ ใช้บัตรกระดาษสำรอง</td><td class="r">' + fmt(s.paperVoters) + '</td><td>คน</td></tr>' : '') +
     '<tr><td>ไม่มาใช้สิทธิ์</td><td class="r">' + fmt(s.eligible - s.turnout) + '</td><td>คน</td></tr></tbody></table>' +
-    '<h4>2. แยกตามระดับชั้น' + (bt && bt.teacher.eligible ? ' (และครู)' : '') + '</h4>' + t(s.byLevel.map(function (x) { return [x.level, x.eligible, x.turnout, x.pct]; }), 'ระดับชั้น') +
-    (bt && bt.teacher.eligible ? '<p style="font-size:12px;margin:4px 0 0">ครูได้บัตรประธานนักเรียนและบัตรประธานคณะสีของตน คะแนนนับรวมกับนักเรียน</p>' : '') +
+    '<h4>2. แยกตามระดับชั้น' + (bt && bt.teacher.eligible ? ' และ' + TEACHER_LABEL : '') + '</h4>' + t(s.byLevel.map(function (x) { return [x.label || (x.teacher ? TEACHER_LABEL : x.level), x.eligible, x.turnout, x.pct]; }), 'ระดับชั้น') +
+    (bt && bt.teacher.eligible ? '<p style="font-size:12px;margin:4px 0 0">' + TEACHER_LABEL + 'ที่มีคณะสีได้บัตรประธานนักเรียนและบัตรประธานคณะสีของตน ผู้ที่ไม่มีคณะสีได้บัตรประธานนักเรียน คะแนนนับรวมกับนักเรียน</p>' : '') +
     '<div class="two"><div><h4>3. แยกตามคณะสี</h4>' + t(s.byHouse.map(function (x) { return [x.name, x.eligible, x.turnout, x.pct]; }), 'คณะสี') + '</div>' +
     '<div><h4>4. แยกตามจุดเลือกตั้ง</h4>' + t(s.byStation.map(function (x) { return [x.name, x.eligible, x.turnout, x.pct]; }), 'จุด') + '</div></div>' +
     '<p style="margin:10px 0 0">คณะกรรมการได้ตรวจสอบแล้ว ขอรับรองว่าถูกต้องตามความเป็นจริง</p>' + signs() + foot() + '</div>';
@@ -2393,7 +2458,7 @@ function statsPage(d) {
     (days || '<p class="sub">ยังไม่มีข้อมูลรายชั่วโมง</p>') +
     '<h4>' + n + '. ร้อยละการมาใช้สิทธิ์รายห้อง (เรียงจากมากไปน้อย · มาครบทุกคน ' + fmt(S.full) + ' ห้อง)</h4>' +
     '<div class="two"><div>' + rt(S.rooms.slice(0, half)) + '</div><div>' + rt(S.rooms.slice(half)) + '</div></div>' +
-    (S.teacher ? '<p style="margin:8px 0 0"><b>ครู</b> มาใช้สิทธิ์ ' + fmt(S.teacher.voted) + ' จาก ' + fmt(S.teacher.eligible) + ' คน (ร้อยละ ' + S.teacher.pct.toFixed(2) + ') · ไม่รวมในการจัดอันดับห้อง</p>' : '') +
+    (S.teacher ? '<p style="margin:8px 0 0"><b>' + TEACHER_LABEL + '</b> มาใช้สิทธิ์ ' + fmt(S.teacher.voted) + ' จาก ' + fmt(S.teacher.eligible) + ' คน (ร้อยละ ' + S.teacher.pct.toFixed(2) + ') · ไม่รวมในการจัดอันดับห้อง</p>' : '') +
     '<p style="font-size:12px;margin:6px 0 0">หมายเหตุ: สถิตินี้แสดงเฉพาะจำนวนผู้มาใช้สิทธิ์ ไม่มีข้อมูลคะแนนรายห้องหรือรายช่วงเวลา · ข้อมูล ณ ' + esc(A.stats.at) + ' น.</p>' + foot() + '</div>';
 }
 function resultPage(d, b) {

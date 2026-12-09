@@ -473,7 +473,7 @@
    LOCKED → (กรรมการปลดล็อก) → พร้อม → บัตร 1 ประธานนักเรียน → บัตร 2 ประธานคณะสี → ทบทวน → ส่ง → ขอบคุณ → LOCKED
    ไม่มีการแตะหน้าจอเกินเวลาที่ตั้ง (ค่าเริ่มต้น 180 วินาที) → ยกเลิกบัตร คืนสิทธิ์
    ========================================================= */
-var POLL_IDLE = 2000, POLL_VOTING = 4000, WARN_SEC = 30, DONE_SEC = 5;
+var POLL_IDLE = 2000, POLL_VOTING = 4000, WARN_SEC = 30, DONE_SEC = 5, REVIEW_GUARD = 1000;
 var KEY = 'ev_booth', KEY_BAL = 'ev_booth_ballots', KEY_Q = 'ev_booth_q', KEY_USED = 'ev_booth_used';
 var B = { me: null, bal: null, status: 'SETUP', timeout: 180, online: true,
   screen: '', dead: {}, used: {}, offTries: 0, offBlock: 0, offOpen: false, roundId: '', ticket: '', house: '', steps: [], step: 0, pick: {}, idleAt: 0, sending: false, holdUntil: 0 };
@@ -538,13 +538,17 @@ function poll() {
   if (!B.me) return;
   var voting = B.screen === 'ballot' || B.screen === 'review';
   var rep = voting ? { voting: true, ticket: B.ticket } : {};
-  rep.q = getQ().length; rep.oc = maxUsed();
+  rep.q = getQ().length; rep.oc = maxUsed(0); rep.ocs = usedByLane();
   api('boothPoll', [B.me.bid, B.me.secret, rep]).then(function (r) {
     B.status = r.status; B.timeout = r.timeoutSec || 180; B.note = r.note || ''; B.mainDate = r.mainDateText || '';
     if (B.roundId && r.roundId !== B.roundId) { B.bal = null; B.used = {}; saveUsed(); }   // ล้างการเลือกตั้งแล้ว
     B.roundId = r.roundId;
     return ensureBallots(r.ballotVer).then(function () {
       if (B.bal.off && r.offBase > B.bal.off.base) B.bal.off.base = r.offBase;
+      if (B.bal.off && r.offBases) {                     // ช่องเลขของเครื่องกรรมการแต่ละเครื่อง
+        var bs = B.bal.off.bases = B.bal.off.bases || {};
+        Object.keys(r.offBases).forEach(function (L) { if (!(bs[L] >= r.offBases[L])) bs[L] = Number(r.offBases[L]); });
+      }
       react(r);
     });
   }).catch(function () {
@@ -559,8 +563,10 @@ function react(r) {
   if (B.sending || Date.now() < B.holdUntil) return;           // กำลังส่ง/แสดงข้อความขอบคุณ
   var inVote = B.screen === 'welcome' || B.screen === 'ballot' || B.screen === 'review';
   if (inVote && /^X/.test(B.ticket)) return;                  // กำลังลงคะแนนด้วยรหัสสำรอง
-  if (/^X/.test(bs.ticket || '') && !inVote) {                // คูหาค้างสถานะบัตรรหัสสำรอง (เช่น เปิดหน้าใหม่) → ปล่อยคูหา
-    api('boothCancel', [B.me.bid, B.me.secret, bs.ticket, 'ปิดหน้าคูหากลางคัน']).then(function (x) { if (x.code === 'NO_TICKET') pushQueue(bs.ticket, null, true); }, function () {});
+  if (/^X/.test(bs.ticket || '') && !inVote) {
+    // บัตรรหัสสำรองปลดล็อกด้วยรหัสที่คูหาเท่านั้น · ยกเลิกเฉพาะบัตรที่คูหานี้ใช้อยู่จริงแล้วค้าง (เช่น เปิดหน้าใหม่กลางคัน)
+    // สถานะอื่น (เช่น หลังบ้านเพิ่งรับรายการจากเครื่องกรรมการ) ไม่ยกเลิก นักเรียนยังพิมพ์รหัสได้
+    if (bs.state === 'IN_USE') api('boothCancel', [B.me.bid, B.me.secret, bs.ticket, 'ปิดหน้าคูหากลางคัน']).then(function (x) { if (x.code === 'NO_TICKET') pushQueue(bs.ticket, null, true); }, function () {});
     return lockScreen();
   }
   if (bs.state === 'LOCKED' || !bs.ticket) {
@@ -609,27 +615,53 @@ function bindOff() {
   $('offForm').onsubmit = function (e) { e.preventDefault(); checkCode($('offIn').value); };
 }
 function houseIds() { return Object.keys(B.bal.houses).sort(); }
-/** รหัสของผู้ไม่มีคณะสี (ครูและบุคลากรที่ไม่มีคณะสี หรือนักเรียนที่ไม่มีคณะสี) ขึ้นต้นด้วย 0 · ได้เฉพาะบัตรประธานนักเรียน */
-function offCheckNoHouse(code, o) {
+/**
+ * ตรวจรหัสสำรอง 7 หลัก = [ลำดับคณะสี (0 = ไม่มีคณะสี ได้เฉพาะบัตรประธานนักเรียน)][HMAC 6 หลัก]
+ * เลขลำดับ c = ช่องของเครื่องกรรมการ × 100000 + n · ตรวจทุกช่องที่หลังบ้านแจ้ง ช่องละ n ตั้งแต่ base−50 ถึง base+600
+ * คืน { c, gid, used } หรือ null · withUsed = นับรหัสที่ใช้แล้วด้วย (ไว้บอกว่า "ใช้ไปแล้ว")
+ */
+var OFF_LANE = 100000;
+function offLanes(o) { var b = {}, k; for (k in (o.bases || {})) b[k] = Number(o.bases[k]) || 1; b[0] = Math.max(b[0] || 1, Number(o.base) || 1); return b; }
+function offFind(code, o, bid, withUsed, ahead) {
   code = String(code || '').replace(/\D/g, '');
-  if (code.length !== 7 || code.charAt(0) !== '0') return null;
-  for (var c = Math.max(1, o.base - 50); c < o.base + 600; c++) {
-    if (B.used[c]) continue;
-    if (EV.offCode(o.key, o.stid, B.me.bid, c, '', houseIds()) === code) return { c: c, gid: '' };
+  if (code.length !== 7) return null;
+  var hs = houseIds(), d = Number(code.charAt(0)), gid = d === 0 ? '' : hs[d - 1];
+  if (gid === undefined) return null;
+  var lanes = offLanes(o);
+  for (var L in lanes) {
+    var base = lanes[L];
+    for (var n = Math.max(1, base - 50); n < base + (ahead || 600); n++) {
+      var c = Number(L) * OFF_LANE + n;
+      if (B.used[c] && !withUsed) continue;
+      if (EV.offCode(o.key, o.stid, bid, c, gid, hs) === code) return { c: c, gid: gid, used: !!B.used[c] };
+    }
   }
   return null;
 }
-function maxUsed() { var m = 0; for (var k in B.used) if (+k > m) m = +k; return m; }
+/** รหัสสูงสุดที่คูหารับไปแล้วของช่อง L (เลข n) */
+function maxUsed(L) { var m = 0; for (var k in B.used) { var c = +k; if (Math.floor(c / OFF_LANE) === L && c % OFF_LANE > m) m = c % OFF_LANE; } return m; }
+function usedByLane() { var o = {}; for (var k in B.used) { var L = Math.floor(+k / OFF_LANE); if (L > 0) o[L] = Math.max(o[L] || 0, +k % OFF_LANE); } return o; }
 function saveUsed() { EV.store.set(KEY_USED, JSON.stringify({ r: B.roundId, u: B.used })); }
+/** บอกสาเหตุที่รหัสใช้ไม่ได้: ใช้ไปแล้วที่คูหานี้ · เป็นของคูหาอื่นในจุดเดียวกัน · ไม่ถูกต้อง */
+function offWhy(code, o) {
+  if (String(code || '').replace(/\D/g, '').length !== 7) return 'รหัสมี 7 หลัก กรุณาพิมพ์ให้ครบ';
+  var u = offFind(code, o, B.me.bid, true);
+  if (u && u.used) return 'รหัสนี้ใช้ที่คูหานี้ไปแล้ว ถ้ายังไม่ได้ลงคะแนน ให้กรรมการออกรหัสใหม่';
+  var mates = (o.booths || []).filter(function (b) { return b.bid !== B.me.bid; });
+  for (var i = 0; i < mates.length; i++) {
+    if (offFind(code, o, mates[i].bid, true, 300)) return 'รหัสนี้เป็นของ' + mates[i].name + ' กรุณาไปพิมพ์ที่' + mates[i].name;
+  }
+  return 'รหัสไม่ถูกต้อง ตรวจตัวเลขอีกครั้ง หรือให้กรรมการออกรหัสใหม่ (รหัสใช้ได้เฉพาะคูหาที่กรรมการเลือก)';
+}
 function checkCode(code) {
   var err = $('offErr');
   if (Date.now() < B.offBlock) { err.textContent = 'ใส่รหัสผิดหลายครั้ง รอ ' + Math.ceil((B.offBlock - Date.now()) / 1000) + ' วินาที'; return; }
   var o = B.bal.off;
-  var r = EV.offCheck(code, o.key, o.stid, B.me.bid, o.base, B.used, houseIds()) || offCheckNoHouse(code, o);
+  var r = offFind(code, o, B.me.bid, false);
   if (!r) {
     B.offTries++;
     if (B.offTries >= 5) { B.offTries = 0; B.offBlock = Date.now() + 60000; err.textContent = 'ใส่รหัสผิด 5 ครั้ง รอ 1 นาที'; }
-    else err.textContent = 'รหัสไม่ถูกต้อง หรือใช้ไปแล้ว (รหัสใช้ได้เฉพาะคูหาที่กรรมการเลือก)';
+    else err.textContent = offWhy(code, o);
     $('offIn').value = ''; $('offIn').focus(); return;
   }
   B.offTries = 0; B.offOpen = false;
@@ -730,11 +762,15 @@ function renderReview() {
   $('vBack').onclick = function () { B.step = B.steps.length - 1; renderBallot(); touch(); };
   $('vOk').onclick = submit;
   show('sVote');
+  // กันแตะซ้ำ: ปุ่มยืนยันอยู่ตำแหน่งเดียวกับปุ่ม "ตรวจทาน" · แตะเบิ้ลแล้วคะแนนจะถูกส่งโดยไม่ได้ตรวจทาน → กดได้หลังหน้าขึ้น 1 วินาที
+  var ok = $('vOk'); ok.disabled = true;
+  clearTimeout(renderReview._t);
+  renderReview._t = setTimeout(function () { if ($('vOk') === ok && B.screen === 'review' && !B.sending) ok.disabled = false; }, REVIEW_GUARD);
 }
 
 /* ---------- ส่งคะแนน ---------- */
 function submit() {
-  if (B.sending) return;
+  if (B.sending || B.screen !== 'review' || $('vOk').disabled) return;
   var choices = {}; B.steps.forEach(function (s) { choices[s.key] = B.pick[s.key]; });
   var ticket = B.ticket;
   B.sending = true; hideTov();

@@ -310,6 +310,7 @@
   .obanner b{display:block;font-size:16px}
   .code{padding:18px;text-align:center;background:var(--g9);color:#fff}
   .code small{display:block;color:#a9c0b2;font-size:14px}
+  .code em{display:inline-block;font-style:normal;font-weight:800;font-size:22px;line-height:1.2;background:var(--gold);color:var(--g9);border-radius:999px;padding:3px 18px;margin-top:6px}
   .code b{display:block;font-size:52px;letter-spacing:.12em;line-height:1.1;color:var(--gold);margin:6px 0}
   .code span{font-size:15px}
   .bt.unk{border-style:dashed}.bt.unk .s{color:var(--muted)}
@@ -501,7 +502,7 @@ function enter() {
 
 /* ---------- รายชื่อในเครื่อง ---------- */
 function loadRoster(cb) {
-  api('getDeskRoster', [D.token]).then(function (r) {
+  api('getDeskRoster', [D.token, devId()]).then(function (r) {
     D.station = r.station; D.ver = r.ver; D.roundId = r.roundId; D.scopeKey = r.scopeKey; D.scope = r.scope;
     D.houses = {}; r.houses.forEach(function (h) { D.houses[h.gid] = h; });
     setRows(r.rows);
@@ -561,7 +562,8 @@ function poll() {
     }
     D.phase = s.phase || ''; D.sched = s.schedule || {}; D.realStatus = s.status;
     D.status = s.scope === 'NONE' && s.status !== 'SEALED' ? 'NOTODAY' : s.status; D.booths = s.booths; D.timeout = s.timeoutSec;
-    if (s.offBase > D.offC) { D.offC = s.offBase; saveOff(); }
+    var nb = s.offBases && s.offBases[D.lane] != null ? Number(s.offBases[D.lane]) : (D.lane ? 0 : s.offBase);
+    if (nb > D.offC) { offLoad(); if (nb > D.offC) { D.offC = nb; saveOff(); } }
     syncOff();
     $('hTurn').textContent = fmt(s.station.turnout); $('hElig').textContent = fmt(s.station.eligible);
     $('hTurnLab').textContent = s.scope === 'ALL' ? 'ใช้สิทธิ์ล่วงหน้า' : 'ใช้สิทธิ์แล้ว';
@@ -662,6 +664,7 @@ function appendRestore(sid) {
   if ($('btnOffCancel')) $('btnOffCancel').onclick = function () {
     dialog({ title: 'ยกเลิกรหัสสำรองของ ' + sid + '?', text: 'นักเรียนกลับมาใช้สิทธิ์ใหม่ได้ ถ้ากดยืนยันที่คูหาไปแล้ว คะแนนนั้นจะไม่ถูกนับ', yes: 'ยกเลิกรหัส', danger: true,
       onYes: function () {
+        offLoad(); if (D.offMine[sid] === undefined) { showStudent(sid); return focusQ(); }
         D.offq.push({ sid: sid, c: D.offMine[sid], cancel: 1, at: Date.now() }); delete D.offMine[sid];
         var row = rowOf(sid); if (row) row[6] = '';
         saveOff(); saveRosterCache(); addRecent(sid, info0(sid), '', 'ok', 'ยกเลิกรหัสสำรอง'); showStudent(sid); focusQ();
@@ -676,8 +679,7 @@ function codeBooths() { return D.booths.filter(function (b) { return b.paired &&
 function needCode(bid) { return codeBooths().some(function (b) { return b.bid === bid; }); }
 function suggestBooth() {
   var f = freeBooths();
-  if (!f.length && !D.online) f = codeBooths();
-  if (!f.length) return '';
+  if (!f.length) return '';      // เน็ตหลุด/คูหาขาดการติดต่อ: ไม่เลือกให้ กรรมการต้องแตะเลือกคูหาเอง (รหัสใช้ได้เฉพาะคูหานั้น)
   var ids = D.booths.map(function (b) { return b.bid; });
   var start = ids.indexOf(D.lastBooth);
   for (var i = 1; i <= ids.length; i++) {
@@ -695,7 +697,7 @@ function renderPick() {
   var can = D.status === 'OPEN' && D.pick && !D.busy;
   var code = D.pick && needCode(D.pick);
   var name = (D.booths.filter(function (b) { return b.bid === D.pick; })[0] || {}).name || '';
-  box.innerHTML = '<span class="flab">เลือกคูหา' + (D.online ? '' : ' · เน็ตหลุด ดูคูหาที่ว่างด้วยตา') + '</span><div class="bsel">' + D.booths.map(function (b) {
+  box.innerHTML = '<span class="flab">เลือกคูหา' + (D.online ? (coded.length && !free.length ? ' · แตะเลือกคูหาที่จะให้ไป รหัสใช้ได้เฉพาะคูหานั้น' : '') : ' · เน็ตหลุด ดูคูหาที่ว่างด้วยตาแล้วแตะเลือก รหัสใช้ได้เฉพาะคูหานั้น') + '</span><div class="bsel">' + D.booths.map(function (b) {
     var ok = okB(b.bid), isCode = needCode(b.bid);
     var why = !b.paired ? 'ยังไม่ผูก' : !D.online ? 'ใช้รหัส' : !b.online ? 'ขาดการติดต่อ · ใช้รหัส' : b.state !== 'LOCKED' ? 'ไม่ว่าง' : 'ว่าง';
     return '<button type="button" data-b="' + b.bid + '" class="' + (b.bid === D.pick ? 'on' : '') + (isCode ? ' offb' : '') + '"' + (ok ? '' : ' disabled') + '>' + esc(b.name) + '<small>' + why + '</small></button>';
@@ -703,7 +705,7 @@ function renderPick() {
     (code ? '<div class="ezc off">โหมดอ่านง่าย: แจ้งนักเรียนให้แตะปุ่ม “ตัวใหญ่ อ่านง่าย” ที่คูหาเอง</div>' :
       '<label class="ezc"><input type="checkbox" id="ezChk"' + (D.easy ? ' checked' : '') + '><span>เปิดโหมดอ่านง่ายที่คูหาให้นักเรียนคนนี้<small>ตัวใหญ่ คอนทราสต์สูง · ไม่บันทึกว่าใครใช้</small></span></label>') +
     '<button class="btn ' + (code ? 'yel' : 'pri') + ' go" id="btnGo"' + (can ? '' : ' disabled') + '>' +
-    (D.busy ? 'กำลังปลดล็อก…' : D.status !== 'OPEN' ? ST_NAME[D.status] : !D.pick ? 'ไม่มีคูหาว่าง รอสักครู่' : code ? 'ออกรหัสปลดล็อกสำรอง' + esc(name) + ' (Enter)' : 'ปลดล็อก' + esc(name) + ' (Enter)') + '</button>';
+    (D.busy ? 'กำลังปลดล็อก…' : D.status !== 'OPEN' ? ST_NAME[D.status] : !D.pick ? (coded.length ? 'แตะเลือกคูหาก่อน' : 'ไม่มีคูหาว่าง รอสักครู่') : code ? 'ออกรหัสปลดล็อกสำรอง' + esc(name) + ' (Enter)' : 'ปลดล็อก' + esc(name) + ' (Enter)') + '</button>';
   box.querySelector('.bsel').onclick = function (e) { var b = e.target.closest('button[data-b]'); if (!b || b.disabled) return; D.pick = b.getAttribute('data-b'); renderPick(); focusQ(); };
   $('btnGo').onclick = doCheckIn;
   if ($('ezChk')) $('ezChk').onchange = function () { D.easy = this.checked; focusQ(); };
@@ -748,12 +750,23 @@ function restore(sid) {
 }
 
 /* ---------- รหัสปลดล็อกสำรอง (เน็ตหลุด / คูหาขาดการติดต่อ) ---------- */
+var OFF_LANE = 100000;     // เลขลำดับ = ช่องของเครื่อง × 100000 + n (หลังบ้านแจกช่องให้แต่ละเครื่องในจุด กันเลขซ้ำเมื่อมีกรรมการหลายเครื่อง)
 function offKey() { return D.stid + '_' + D.roundId; }
+/** รหัสเครื่องนี้ (ถาวรในเบราว์เซอร์) ใช้ขอช่องเลขจากหลังบ้าน */
+function devId() {
+  var d = EV.store.get('ev_desk_dev');
+  if (!d) { d = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); EV.store.set('ev_desk_dev', d); }
+  return d;
+}
 function initOff() {
+  D.lane = D.off && typeof D.off.lane === 'number' ? D.off.lane : 0;
+  offLoad(); offBanner();
+}
+/** อ่านคิว/เลขล่าสุดจากที่เก็บในเครื่องทุกครั้งก่อนแก้ · เปิดหน้ากรรมการซ้อนหลายแท็บก็ไม่ออกเลขซ้ำหรือเขียนทับคิวกัน */
+function offLoad() {
   try { D.offq = JSON.parse(EV.store.get('ev_offq_' + offKey()) || '[]'); } catch (e) { D.offq = []; }
   try { D.offMine = JSON.parse(EV.store.get('ev_offmine_' + offKey()) || '{}'); } catch (e) { D.offMine = {}; }
-  D.offC = Math.max(Number(EV.store.get('ev_offc_' + offKey()) || 0), D.off ? D.off.base : 1);
-  offBanner();
+  D.offC = Math.max(Number(EV.store.get('ev_offc_' + offKey()) || 0), D.off ? D.off.base : 1, D.offC || 0);
 }
 function saveOff() {
   EV.store.set('ev_offq_' + offKey(), JSON.stringify(D.offq));
@@ -776,14 +789,15 @@ function doOfflineCode() {
   if (!D.off || !D.off.key) return toast('ยังไม่มีกุญแจรหัสสำรอง กรุณาต่อเน็ตแล้วเปิดหน้านี้ใหม่หนึ่งครั้ง', true);
   var sid = D.cur.sid, bid = D.pick, row = rowOf(sid), info = D.cur.info;
   if (!row) return;
-  var c = D.offC++;
+  offLoad();
+  var c = (D.lane || 0) * OFF_LANE + D.offC++;
   var code = EV.offCode(D.off.key, D.stid, bid, c, row[5], houseList());
   D.offq.push({ sid: sid, c: c, bid: bid, at: Date.now() });
   D.offMine[sid] = c; row[6] = 'ISSUED'; D.lastBooth = bid;
   saveOff(); saveRosterCache();
   var bname = (D.booths.filter(function (b) { return b.bid === bid; })[0] || {}).name || bid;
   addRecent(sid, info.name, bname, 'in', 'รหัสสำรอง ' + bname);
-  $('stu').innerHTML = '<div class="stu"><div class="code"><small>รหัสปลดล็อกสำรอง · ' + esc(bname) + '</small><b class="num" id="offCode">' + code.slice(0, 1) + ' ' + code.slice(1, 4) + ' ' + code.slice(4) + '</b>' +
+  $('stu').innerHTML = '<div class="stu"><div class="code"><small>รหัสปลดล็อกสำรอง ใช้ได้เฉพาะ</small><em id="offBooth">' + esc(bname) + '</em><b class="num" id="offCode">' + code.slice(0, 1) + ' ' + code.slice(1, 4) + ' ' + code.slice(4) + '</b>' +
     '<span>ให้ ' + esc(info.name) + ' แตะ "รหัสปลดล็อกสำรอง" ที่' + esc(bname) + ' แล้วพิมพ์รหัสนี้</span></div></div>';
   $('q').value = ''; D.cur = null; D.pick = '';
   focusQ(); syncOff();
@@ -797,12 +811,21 @@ function syncOff() {
     D.syncing = false;
     if (!r.ok && r.code === 'SEALED') return;              // พักหีบ: เก็บไว้ส่งวันเลือกตั้งจริง
     if (!r.ok) return toast(r.message, true);
-    D.offq = D.offq.slice(batch.length);
+    offLoad();                                            // แท็บอื่นอาจเพิ่มรายการระหว่างส่ง → ลบเฉพาะรายการที่ส่งแล้ว
+    var same = function (a, b) { return a.sid === b.sid && a.c === b.c && !a.cancel === !b.cancel; };
+    D.offq = D.offq.filter(function (it) { return !batch.some(function (b) { return same(it, b); }); });
     batch.forEach(function (it) { if (D.offMine[it.sid] === it.c) delete D.offMine[it.sid]; });
-    if (r.base > D.offC) D.offC = r.base;
+    var nb = r.bases && r.bases[D.lane] != null ? Number(r.bases[D.lane]) : (D.lane ? 0 : r.base);
+    if (nb > D.offC) D.offC = nb;
     saveOff();
-    (r.conflicts || []).forEach(function (x) { addRecent(x.sid, info0(x.sid), '', 'no', 'รหัสสำรองไม่นับ: ' + x.reason); });
-    toast('ส่งรายการรหัสสำรองแล้ว ' + batch.length + ' รายการ' + (r.conflicts.length ? ' · ขัดแย้ง ' + r.conflicts.length : ''), !!r.conflicts.length);
+    var bad = r.conflicts || [];
+    bad.forEach(function (x) {
+      addRecent(x.sid, info0(x.sid), '', 'no', 'รหัสสำรองไม่นับ: ' + x.reason);
+      var row = rowOf(x.sid); if (row && row[6] === 'ISSUED') row[6] = '';             // กลับเป็นยังไม่ใช้สิทธิ์ ให้ออกรหัสใหม่ได้
+    });
+    if (bad.length) saveRosterCache();
+    toast(bad.length ? 'ส่งรายการรหัสสำรอง ' + batch.length + ' รายการ · ไม่นับ ' + bad.length + ' รายการ (ดูรายการล่าสุด)'
+      : 'ส่งรายการรหัสสำรองแล้ว ' + batch.length + ' รายการ', !!bad.length);
   }, function () { D.syncing = false; });
 }
 

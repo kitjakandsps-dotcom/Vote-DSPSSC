@@ -252,6 +252,10 @@
   .fsb{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#fff;height:36px;border-radius:10px;padding:0 12px;font-size:13px}
   .bigbtn{margin-top:34px;height:84px;min-width:min(420px,86vw);border-radius:24px;border:0;background:var(--gold);color:var(--g9);font-size:28px;font-weight:700;box-shadow:0 10px 0 #b98a00,0 18px 40px rgba(0,0,0,.25);transition:transform .08s,box-shadow .08s}
   .bigbtn:active{transform:translateY(6px);box-shadow:0 4px 0 #b98a00,0 8px 20px rgba(0,0,0,.25)}
+  .who{margin-top:16px;display:inline-flex;align-items:center;gap:10px;max-width:min(680px,92vw);background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:10px 18px;font-size:clamp(18px,2.6vw,24px);font-weight:600;line-height:1.3;text-align:left}
+  .who small{display:block;font-size:13px;font-weight:500;color:#a9c0b2}
+  .who svg{width:26px;height:26px;flex:none;stroke:var(--gold)}
+  body.easy .who{font-size:28px;border-width:2px;border-color:#fff}
   .tworows{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:22px}
   .tworows span{background:rgba(255,255,255,.08);border-radius:14px;padding:10px 16px;font-size:16px;font-weight:600}
   .tworows span em{font-style:normal;color:var(--gold);margin-right:6px}
@@ -476,7 +480,7 @@
 var POLL_IDLE = 2000, POLL_VOTING = 4000, WARN_SEC = 30, DONE_SEC = 5, REVIEW_GUARD = 1000;
 var KEY = 'ev_booth', KEY_BAL = 'ev_booth_ballots', KEY_Q = 'ev_booth_q', KEY_USED = 'ev_booth_used';
 var B = { me: null, bal: null, status: 'SETUP', timeout: 180, online: true,
-  screen: '', dead: {}, used: {}, offTries: 0, offBlock: 0, offOpen: false, roundId: '', ticket: '', house: '', steps: [], step: 0, pick: {}, idleAt: 0, sending: false, holdUntil: 0 };
+  screen: '', dead: {}, stray: {}, who: '', used: {}, offTries: 0, offBlock: 0, offOpen: false, roundId: '', ticket: '', house: '', steps: [], step: 0, pick: {}, idleAt: 0, sending: false, holdUntil: 0 };
 var esc = EV.esc;
 function $(id) { return document.getElementById(id); }
 var IC = {
@@ -536,7 +540,8 @@ function preload(d) {
 /* ---------- วนถามสถานะ ---------- */
 function poll() {
   if (!B.me) return;
-  var voting = B.screen === 'ballot' || B.screen === 'review';
+  // กำลังลงคะแนน · ถ้าใช้รหัสสำรอง แจ้งตั้งแต่พิมพ์รหัสผ่าน (หน้าเชิญลงคะแนน) ให้หลังบ้านรู้ว่าคูหาไม่ว่าง
+  var voting = B.screen === 'ballot' || B.screen === 'review' || (B.screen === 'welcome' && /^X/.test(B.ticket));
   var rep = voting ? { voting: true, ticket: B.ticket } : {};
   rep.q = getQ().length; rep.oc = maxUsed(0); rep.ocs = usedByLane();
   api('boothPoll', [B.me.bid, B.me.secret, rep]).then(function (r) {
@@ -562,7 +567,14 @@ function react(r) {
   var bs = r.booth;
   if (B.sending || Date.now() < B.holdUntil) return;           // กำลังส่ง/แสดงข้อความขอบคุณ
   var inVote = B.screen === 'welcome' || B.screen === 'ballot' || B.screen === 'review';
-  if (inVote && /^X/.test(B.ticket)) return;                  // กำลังลงคะแนนด้วยรหัสสำรอง
+  if (inVote && /^X/.test(B.ticket)) {                        // กำลังลงคะแนนด้วยรหัสสำรอง
+    if (bs.ticket && !/^X/.test(bs.ticket)) B.stray[bs.ticket] = 1;   // สิทธิ์ที่ถูกส่งเข้ามาระหว่างนี้ (หลังบ้านคืนสิทธิ์ให้แล้ว) ห้ามเปิดต่อ
+    return;
+  }
+  if (bs.ticket && B.stray[bs.ticket]) {                      // กันอีกชั้น: ไม่เปิดสิทธิ์ที่เข้ามาระหว่างคนก่อนยังลงคะแนนอยู่
+    api('boothCancel', [B.me.bid, B.me.secret, bs.ticket, 'ส่งเข้าคูหาขณะมีผู้ใช้รหัสสำรองอยู่']).then(function () { delete B.stray[bs.ticket]; }, function () {});
+    return lockScreen();
+  }
   if (/^X/.test(bs.ticket || '') && !inVote) {
     // บัตรรหัสสำรองปลดล็อกด้วยรหัสที่คูหาเท่านั้น · ยกเลิกเฉพาะบัตรที่คูหานี้ใช้อยู่จริงแล้วค้าง (เช่น เปิดหน้าใหม่กลางคัน)
     // สถานะอื่น (เช่น หลังบ้านเพิ่งรับรายการจากเครื่องกรรมการ) ไม่ยกเลิก นักเรียนยังพิมพ์รหัสได้
@@ -578,7 +590,7 @@ function react(r) {
     return lockScreen();
   }
   if (bs.ticket !== B.ticket) {                               // บัตรใหม่ (หรือเปิดหน้าใหม่กลางคัน)
-    B.ticket = bs.ticket; B.house = bs.house;
+    B.ticket = bs.ticket; B.house = bs.house; B.who = bs.who || '';
     setEasy(bs.easy);                                         // กรรมการติ๊กโหมดอ่านง่ายให้
     return welcome();
   }
@@ -591,7 +603,7 @@ function lockScreen() {
   var sig = B.status + '|' + B.online + '|' + B.offOpen + '|' + (B.note || '') + '|' + (B.mainDate || '');
   if (B.screen === 'lock' && lockScreen._s === sig) return;
   var inp = $('offIn'); if (B.screen === 'lock' && inp && (document.activeElement === inp || inp.value)) return;   // กำลังพิมพ์รหัส
-  B.screen = 'lock'; lockScreen._s = sig; B.ticket = ''; B.pick = {}; hideTov();
+  B.screen = 'lock'; lockScreen._s = sig; B.ticket = ''; B.who = ''; B.pick = {}; hideTov();
   var paused = B.status === 'PAUSED', closed = B.status === 'CLOSED', notyet = B.status === 'SETUP', sealed = B.status === 'SEALED', notToday = !!B.note && B.online;
   $('dMid').innerHTML = '<div class="lockic">' + (paused || sealed || notToday ? IC.pause : IC.lock) + '</div>' +
     '<div class="bname"><small>' + esc(B.me.station || '') + '</small>' + esc(B.me.name) + '</div>' +
@@ -666,8 +678,9 @@ function checkCode(code) {
   }
   B.offTries = 0; B.offOpen = false;
   B.used[r.c] = 1; saveUsed();
-  B.ticket = 'X' + o.stid + '-' + r.c; B.house = r.gid;
+  B.ticket = 'X' + o.stid + '-' + r.c; B.house = r.gid; B.who = '';
   welcome();
+  if (B.online) poll();                                       // แจ้งหลังบ้านทันทีว่าคูหาไม่ว่าง
 }
 /* ---------- โหมดอ่านง่าย ---------- */
 var EZ_BTN = '<span class="aa">A<small>a</small></span>';
@@ -680,12 +693,14 @@ function toggleEasy() {
   setEasy(!B.easy); touch();
   if (B.screen === 'welcome') welcome(true); else if (B.screen === 'ballot') renderBallot(); else if (B.screen === 'review') renderReview();
 }
+var IC_USER = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>';
 function welcome(keep) {
   B.screen = 'welcome'; B.pick = {}; B.step = 0;
   var hb = B.bal && B.bal.houses[B.house];
   B.steps = [{ key: 'PRES', title: B.bal.president.title || 'ประธานนักเรียน', color: '#17603a', list: B.bal.president.candidates }];
   if (hb && hb.candidates.length) B.steps.push({ key: 'HOUSE', title: hb.title, color: hb.color, list: hb.candidates });
   $('dMid').innerHTML = '<div class="bname"><small>' + esc(B.me.name) + ' พร้อมแล้ว</small>เชิญลงคะแนน</div>' +
+    (B.who ? '<div class="who" id="who">' + IC_USER + '<span><small>สิทธิ์ของ</small>' + esc(B.who) + '</span></div>' : '') +
     '<div class="tworows">' + B.steps.map(function (s, i) { return '<span><em>บัตรที่ ' + (i + 1) + '</em>' + esc(s.title) + '</span>'; }).join('') + '</div>' +
     '<button class="bigbtn" id="btnStart" type="button">แตะเพื่อเริ่ม</button>' + ezButton(true) +
     '<div class="dsub" style="margin-top:18px">เลือกได้บัตรละ 1 หมายเลข · ตรวจทานได้ก่อนยืนยัน</div>';
@@ -694,7 +709,7 @@ function welcome(keep) {
   $('ezD').onclick = toggleEasy;
 }
 function message(kind, title, sub, sec) {
-  B.screen = 'msg'; hideTov(); B.ticket = ''; B.pick = {}; setEasy(false);
+  B.screen = 'msg'; hideTov(); B.ticket = ''; B.who = ''; B.pick = {}; setEasy(false);
   B.holdUntil = Date.now() + sec * 1000;
   $('dMid').innerHTML = (kind === 'ok' ? '<div class="donec">' + IC.ok + '</div>' : '<div class="lockic">' + IC.warn + '</div>') +
     '<div class="dmsg" style="font-size:clamp(26px,4vw,40px)">' + esc(title) + '</div><div class="dsub">' + esc(sub) + '</div>' +

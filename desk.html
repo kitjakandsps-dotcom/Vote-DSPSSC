@@ -294,6 +294,8 @@
   .bt.use{border-color:#f0c35a;background:#fff0c8}.bt.use .s{color:var(--gold9)}
   .bt.late{border-color:#f3c8c3;background:var(--red1)}.bt.late .s,.bt.late .t{color:var(--red)}
   .bt.off{border-color:#e6b8b3;background:#fbefed}.bt.off .s{color:var(--red)}
+  .bt.leave{border-color:#cfd8d2;background:#f4f6f4}.bt.leave .s{color:#5b6b61}
+  .bt .xs{font-size:12px;font-weight:600;color:var(--gold9);margin-top:2px}
   .bt.np .s{color:var(--muted)}
   .bt .rs{position:absolute;right:10px;top:10px;height:30px;padding:0 10px;font-size:12.5px;border-radius:9px}
   .recent{display:grid;gap:6px}
@@ -301,7 +303,7 @@
   .recent > div:last-child{border-bottom:0}
   .recent .tm{color:var(--muted);font-size:13px}
   .recent .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .recent .r{font-size:12.5px;font-weight:700;white-space:nowrap}
+  .recent .r{font-size:12.5px;font-weight:700;text-align:right;max-width:min(62vw,360px);line-height:1.35}
   .recent .r.ok{color:var(--g)}.recent .r.no{color:var(--red)}.recent .r.in{color:var(--gold9)}
   .empty{color:var(--muted);font-size:14px;padding:6px 0}
   .banner{background:var(--red1);color:var(--red);font-weight:700;padding:12px 16px;border-radius:14px;margin-bottom:12px}
@@ -556,12 +558,15 @@ function poll() {
   api('getDeskStatus', [D.token, D.ver]).then(function (s) {
     if (s.roundId !== D.roundId || s.changes === null || (s.scopeKey && s.scopeKey !== D.scopeKey)) { D.ver = s.ver; loadRoster(); }
     else if (s.changes.length) {
-      s.changes.forEach(function (c) { var r = rowOf(c[0]); if (r) { r[6] = c[1]; if (c[2] !== undefined) r[7] = c[2]; } });
+      s.changes.forEach(function (c) {
+        var r = rowOf(c[0]); if (r) { r[6] = c[1]; if (c[2] !== undefined) r[7] = c[2]; }
+        if (c[3]) { addRecent(c[0], info0(c[0]), '', 'no', c[3]); toast(info0(c[0]) + ': ' + c[3], true); }   // หลังบ้านคืนสิทธิ์อัตโนมัติ
+      });
       D.ver = s.ver; saveRosterCache();
       if (D.cur) showStudent(D.cur.sid, true);
     }
     D.phase = s.phase || ''; D.sched = s.schedule || {}; D.realStatus = s.status;
-    D.status = s.scope === 'NONE' && s.status !== 'SEALED' ? 'NOTODAY' : s.status; D.booths = s.booths; D.timeout = s.timeoutSec;
+    D.status = s.scope === 'NONE' && s.status !== 'SEALED' ? 'NOTODAY' : s.status; D.booths = s.booths; D.timeout = s.timeoutSec; markLeave();
     var nb = s.offBases && s.offBases[D.lane] != null ? Number(s.offBases[D.lane]) : (D.lane ? 0 : s.offBase);
     if (nb > D.offC) { offLoad(); if (nb > D.offC) { D.offC = nb; saveOff(); } }
     syncOff();
@@ -674,11 +679,20 @@ function appendRestore(sid) {
 
 /* ---------- เลือกคูหา ---------- */
 function freeBooths() { return D.booths.filter(function (b) { return D.online && b.paired && b.online && b.state === 'LOCKED'; }); }
+/** คูหาที่เพิ่งลงคะแนนเสร็จ: รอผู้ลงคะแนนออกจากคูหา (ไม่เลือกให้อัตโนมัติ · กรรมการแตะเลือกเองได้) */
+function markLeave() {
+  var t = Date.now();
+  (D.booths || []).forEach(function (b) { b.leaveUntil = b.leave > 0 ? t + b.leave * 1000 : 0; });
+  var next = Math.min.apply(null, (D.booths || []).map(function (b) { return b.leaveUntil || Infinity; }));
+  clearTimeout(markLeave._t);
+  if (next < Infinity) markLeave._t = setTimeout(function () { renderBooths(); if (D.cur) renderPick(); }, next - t + 50);
+}
+function leaving(b) { return b.state === 'LOCKED' && b.leaveUntil > Date.now(); }
 /** คูหาที่ต้องใช้รหัสสำรอง: เครื่องกรรมการเน็ตหลุด (ทุกคูหาที่ผูกแล้ว) หรือคูหานั้นขาดการติดต่อ */
 function codeBooths() { return D.booths.filter(function (b) { return b.paired && (!D.online || !b.online); }); }
 function needCode(bid) { return codeBooths().some(function (b) { return b.bid === bid; }); }
 function suggestBooth() {
-  var f = freeBooths();
+  var f = freeBooths().filter(function (b) { return !leaving(b); });
   if (!f.length) return '';      // เน็ตหลุด/คูหาขาดการติดต่อ: ไม่เลือกให้ กรรมการต้องแตะเลือกคูหาเอง (รหัสใช้ได้เฉพาะคูหานั้น)
   var ids = D.booths.map(function (b) { return b.bid; });
   var start = ids.indexOf(D.lastBooth);
@@ -699,13 +713,13 @@ function renderPick() {
   var name = (D.booths.filter(function (b) { return b.bid === D.pick; })[0] || {}).name || '';
   box.innerHTML = '<span class="flab">เลือกคูหา' + (D.online ? (coded.length && !free.length ? ' · แตะเลือกคูหาที่จะให้ไป รหัสใช้ได้เฉพาะคูหานั้น' : '') : ' · เน็ตหลุด ดูคูหาที่ว่างด้วยตาแล้วแตะเลือก รหัสใช้ได้เฉพาะคูหานั้น') + '</span><div class="bsel">' + D.booths.map(function (b) {
     var ok = okB(b.bid), isCode = needCode(b.bid);
-    var why = !b.paired ? 'ยังไม่ผูก' : !D.online ? 'ใช้รหัส' : !b.online ? 'ขาดการติดต่อ · ใช้รหัส' : b.state !== 'LOCKED' ? 'ไม่ว่าง' : 'ว่าง';
+    var why = !b.paired ? 'ยังไม่ผูก' : !D.online ? 'ใช้รหัส' : !b.online ? 'ขาดการติดต่อ · ใช้รหัส' : b.state !== 'LOCKED' ? (b.x ? 'มีผู้ใช้รหัสสำรอง' : 'ไม่ว่าง') : leaving(b) ? 'เพิ่งเสร็จ รอออก' : 'ว่าง';
     return '<button type="button" data-b="' + b.bid + '" class="' + (b.bid === D.pick ? 'on' : '') + (isCode ? ' offb' : '') + '"' + (ok ? '' : ' disabled') + '>' + esc(b.name) + '<small>' + why + '</small></button>';
   }).join('') + '</div>' +
     (code ? '<div class="ezc off">โหมดอ่านง่าย: แจ้งนักเรียนให้แตะปุ่ม “ตัวใหญ่ อ่านง่าย” ที่คูหาเอง</div>' :
       '<label class="ezc"><input type="checkbox" id="ezChk"' + (D.easy ? ' checked' : '') + '><span>เปิดโหมดอ่านง่ายที่คูหาให้นักเรียนคนนี้<small>ตัวใหญ่ คอนทราสต์สูง · ไม่บันทึกว่าใครใช้</small></span></label>') +
     '<button class="btn ' + (code ? 'yel' : 'pri') + ' go" id="btnGo"' + (can ? '' : ' disabled') + '>' +
-    (D.busy ? 'กำลังปลดล็อก…' : D.status !== 'OPEN' ? ST_NAME[D.status] : !D.pick ? (coded.length ? 'แตะเลือกคูหาก่อน' : 'ไม่มีคูหาว่าง รอสักครู่') : code ? 'ออกรหัสปลดล็อกสำรอง' + esc(name) + ' (Enter)' : 'ปลดล็อก' + esc(name) + ' (Enter)') + '</button>';
+    (D.busy ? 'กำลังปลดล็อก…' : D.status !== 'OPEN' ? ST_NAME[D.status] : !D.pick ? (coded.length || free.length ? 'แตะเลือกคูหาก่อน' : 'ไม่มีคูหาว่าง รอสักครู่') : code ? 'ออกรหัสปลดล็อกสำรอง' + esc(name) + ' (Enter)' : 'ปลดล็อก' + esc(name) + ' (Enter)') + '</button>';
   box.querySelector('.bsel').onclick = function (e) { var b = e.target.closest('button[data-b]'); if (!b || b.disabled) return; D.pick = b.getAttribute('data-b'); renderPick(); focusQ(); };
   $('btnGo').onclick = doCheckIn;
   if ($('ezChk')) $('ezChk').onchange = function () { D.easy = this.checked; focusQ(); };
@@ -789,6 +803,7 @@ function doOfflineCode() {
   if (!D.off || !D.off.key) return toast('ยังไม่มีกุญแจรหัสสำรอง กรุณาต่อเน็ตแล้วเปิดหน้านี้ใหม่หนึ่งครั้ง', true);
   var sid = D.cur.sid, bid = D.pick, row = rowOf(sid), info = D.cur.info;
   if (!row) return;
+  var bb = D.booths.filter(function (x) { return x.bid === bid; })[0]; if (bb) { bb.state = 'UNLOCKED'; bb.x = true; bb.busySec = 0; }   // จองไว้ให้ผู้ถือรหัส
   offLoad();
   var c = (D.lane || 0) * OFF_LANE + D.offC++;
   var code = EV.offCode(D.off.key, D.stid, bid, c, row[5], houseList());
@@ -837,14 +852,14 @@ function renderBooths() {
     if (!b.paired) { cls = 'np'; s = 'ยังไม่ผูกเครื่อง'; }
     else if (!D.online) { cls = 'unk'; s = 'ไม่ทราบสถานะ (เน็ตหลุด)'; }
     else if (!b.online) { cls = 'off'; s = 'ขาดการติดต่อ · ใช้รหัสสำรองได้'; }
-    else if (b.state === 'LOCKED') { cls = 'free'; s = 'ว่าง'; }
+    else if (b.state === 'LOCKED') { cls = leaving(b) ? 'leave' : 'free'; s = leaving(b) ? 'เพิ่งเสร็จ · รอออกจากคูหา' : 'ว่าง'; }
     else {
-      var late = b.busySec > to - 20;
+      var late = b.busySec > to - 20 && !(b.x && b.state === 'UNLOCKED');
       cls = late ? 'late' : (b.state === 'IN_USE' ? 'use' : 'wait');
-      s = b.state === 'IN_USE' ? 'กำลังลงคะแนน' : 'รอนักเรียนเข้าคูหา';
+      s = b.state === 'IN_USE' ? 'กำลังลงคะแนน' : b.x ? 'รอผู้ถือรหัสสำรอง' : 'รอนักเรียนเข้าคูหา';
       t = '<div class="t num">' + Math.floor(b.busySec / 60) + ':' + ('0' + b.busySec % 60).slice(-2) + '<small>นาที</small></div>';
     }
-    return '<div class="bt ' + cls + '"><b>' + esc(b.name) + '</b><div class="s">' + s + '</div>' + (b.pending ? '<span class="pq">คะแนนรอส่ง ' + b.pending + '</span>' : '') + (cls === 'unk' ? '' : t) +
+    return '<div class="bt ' + cls + '"><b>' + esc(b.name) + '</b><div class="s">' + s + '</div>' + (b.x && b.state === 'IN_USE' && D.online && b.online ? '<div class="xs">ใช้รหัสปลดล็อกสำรอง</div>' : '') + (b.pending ? '<span class="pq">คะแนนรอส่ง ' + b.pending + '</span>' : '') + (cls === 'unk' ? '' : t) +
       (b.state !== 'LOCKED' && b.paired && D.online ? '<button class="btn sm ghost rs" data-rs="' + b.bid + '">รีเซ็ต</button>' : '') + '</div>';
   }).join('') || '<div class="empty">จุดนี้ยังไม่มีคูหา</div>';
 }
